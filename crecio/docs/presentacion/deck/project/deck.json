@@ -1,0 +1,19 @@
+{
+  "v": 4,
+  "createdOnFiles": { "v": 1, "at": "2026-11-05T15:00:00Z" },
+  "lists": "css",
+  "title": "CRECIO — Pre-sustentación",
+  "order": ["cover", "problema", "causas", "solucion", "comprador", "panel", "marketing", "arquitectura", "metodo", "modelo", "rentabilidad", "resultados", "pendientes", "cierre"],
+  "sections": {
+    "s1": { "description": "El problema de las MYPE informales y sus causas.", "start": "cover" },
+    "s2": { "description": "La solución CRECIO y cómo la usan compradores y negocios.", "start": "solucion" },
+    "s3": { "description": "Cómo se construyó: arquitectura y metodología.", "start": "arquitectura" },
+    "s4": { "description": "Modelo de negocio y rentabilidad.", "start": "modelo" },
+    "s5": { "description": "Resultados, siguientes pasos y cierre.", "start": "resultados" }
+  },
+  "faces": {
+    "plus-jakarta-sans": { "family": "Plus Jakarta Sans", "href": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" },
+    "instrument-serif": { "family": "Instrument Serif", "href": "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" }
+  },
+  "designSystems": []
+}
