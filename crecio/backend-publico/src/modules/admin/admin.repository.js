@@ -1,4 +1,5 @@
 const pool = require('../../config/db')
+const { cifrar, descifrar } = require('../../utils/cifrado')
 
 const findBusinessByOwner = (clienteId) =>
   pool.query(
@@ -483,15 +484,18 @@ const getSocialAccounts = (negocioId) =>
     [negocioId]
   )
 
-// Solo para publicar desde el servidor
-const getSocialTokens = (negocioId, plataformas) =>
-  pool.query(
+// Solo para publicar desde el servidor. Devuelve los tokens ya descifrados
+const getSocialTokens = async (negocioId, plataformas) => {
+  const result = await pool.query(
     `SELECT plataforma, cuenta_id_externa, access_token
      FROM red_social_cuenta
      WHERE fk_negocio_id = $1 AND plataforma = ANY($2::text[])
        AND access_token IS NOT NULL AND access_token <> '' AND cuenta_id_externa <> ''`,
     [negocioId, plataformas]
   )
+  result.rows.forEach((fila) => { fila.access_token = descifrar(fila.access_token) })
+  return result
+}
 
 const deleteSocialAccount = (negocioId, cuentaId) =>
   pool.query('DELETE FROM red_social_cuenta WHERE pk_id = $1 AND fk_negocio_id = $2 RETURNING pk_id', [cuentaId, negocioId])
@@ -506,7 +510,7 @@ const upsertSocialAccount = async (negocioId, { plataforma, cuentaIdExterna, nom
      VALUES ($1, $2, $3, $4, $5, $6, $7)
      RETURNING pk_id, plataforma, cuenta_id_externa, nombre_cuenta, handle, estado, created_at,
                (access_token <> '') AS vinculada`,
-    [negocioId, plataforma, cuentaIdExterna || '', nombreCuenta || plataforma, handle || '', accessToken || '', estado || 'conectado']
+    [negocioId, plataforma, cuentaIdExterna || '', nombreCuenta || plataforma, handle || '', cifrar(accessToken), estado || 'conectado']
   )
 }
 

@@ -16,17 +16,19 @@ const {
   logout,
 } = require('../controllers/authController')
 
-router.post('/register',             register)
-router.post('/login',                login)
+const limitar = require('../middleware/limitarPeticiones')
+
+router.post('/register',             limitar.cuenta, register)
+router.post('/login',                limitar.login, login)
 router.get('/session',               verifyToken, getSession)
 router.post('/logout',               logout)
-router.post('/registro',             registroCompleto)
-router.post('/registro-comprador',   registroComprador)
-router.post('/verificar-comprador',  verificarComprador)
-router.post('/reenviar-codigo',      reenviarCodigo)
-router.post('/verificar',            verificarEmail)
-router.post('/recuperar',            solicitarRecuperacion)
-router.post('/restablecer',          restablecerPassword)
-router.put('/contrasena',            verifyToken, cambiarPassword)
+router.post('/registro',             limitar.cuenta, registroCompleto)
+router.post('/registro-comprador',   limitar.cuenta, registroComprador)
+router.post('/verificar-comprador',  limitar.cuenta, verificarComprador)
+router.post('/reenviar-codigo',      limitar.cuenta, reenviarCodigo)
+router.post('/verificar',            limitar.cuenta, verificarEmail)
+router.post('/recuperar',            limitar.cuenta, solicitarRecuperacion)
+router.post('/restablecer',          limitar.cuenta, restablecerPassword)
+router.put('/contrasena',            verifyToken, limitar.login, cambiarPassword)
 
 module.exports = router

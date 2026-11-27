@@ -1,8 +1,9 @@
 const authService = require('../services/authService')
+const { SESION_HORAS } = require('../config/constants')
 
 const setPanelCookie = (res, token) => {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : ''
-  res.setHeader('Set-Cookie', `panel_token=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800${secure}`)
+  res.setHeader('Set-Cookie', `panel_token=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESION_HORAS * 3600}${secure}`)
 }
 
 const clearPanelCookie = (res) => {

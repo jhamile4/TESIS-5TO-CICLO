@@ -25,7 +25,7 @@ const PLANES_INFO = {
     color:       '#0D9488',
     features: [
       'Productos ilimitados',
-      'IA ilimitada: textos e imágenes',
+      '300 creaciones con IA al mes: textos e imágenes',
       'Publica y programa en Facebook e Instagram',
       '8 fotos en la galería de tu tienda',
       'Sin comisión por venta',

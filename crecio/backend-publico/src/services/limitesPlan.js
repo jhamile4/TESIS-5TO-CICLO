@@ -36,7 +36,9 @@ const exigirCupoProductos = async (negocio) => {
 const exigirCupoIa = async (negocio) => {
   const { usosIaMes } = limitesDe(negocio)
   if (usosIaMes !== null && await contarUsosIaMes(negocio.pk_id) >= usosIaMes)
-    throw errorDePlan(`Usaste tus ${usosIaMes} creaciones con IA de este mes del plan Gratis. Pásate a Pro para usar la IA sin límite.`)
+    throw errorDePlan(planVigente(negocio) === 'pro'
+      ? `Usaste tus ${usosIaMes} creaciones con IA de este mes. El cupo se renueva el próximo mes.`
+      : `Usaste tus ${usosIaMes} creaciones con IA de este mes del plan Gratis. Pásate a Pro para tener ${LIMITES_PLAN.pro.usosIaMes} al mes.`)
 }
 
 const registrarUsoIa = (negocioId, tipo) =>

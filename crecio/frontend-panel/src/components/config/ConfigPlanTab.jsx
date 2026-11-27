@@ -5,7 +5,7 @@ import { pagarProUrl } from '../../config/env'
 
 const INCLUYE_PRO = [
   'Productos ilimitados',
-  'IA ilimitada: textos e imágenes',
+  '300 creaciones con IA al mes: textos e imágenes',
   'Publicar y programar en Facebook e Instagram',
   'Hasta 8 fotos en la galería de tu tienda',
   'Sin comisión por venta',

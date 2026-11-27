@@ -40,6 +40,9 @@ CRECIO tiene tres partes que se publican por separado:
    - `NODE_ENV` = `production`
    - `CORS_ORIGINS` = déjalo como `http://localhost:5173` por ahora; lo cambias en el paso 4.
    - No pongas `PORT`: Render lo asigna solo.
+   - `TOKENS_KEY` = un texto largo inventado (mínimo 32 caracteres), distinto de `JWT_SECRET`.
+     Sirve para cifrar los tokens de Facebook e Instagram en la base de datos (ver paso 4.2).
+     **No lo cambies después:** si cambia, hay que volver a conectar las redes.
 4. Pulsa **Create Web Service** y espera a que diga *Live*.
 5. Abre la URL que te da (por ejemplo `https://crecio-api.onrender.com`).
    Debe mostrar `{"mensaje":"API CRECIO funcionando"}`.
@@ -100,8 +103,42 @@ de Render la API se duerme sin visitas, y dormida no revisa. Para evitarlo:
 
 ---
 
+## 4.2 Seguridad de la API
+
+La API ya trae estas protecciones; solo hay que saber que existen:
+
+- **Límite de intentos:** 10 logins fallidos (o 10 registros / códigos / recuperaciones)
+  por IP cada 15 minutos, y 15 usos de IA por minuto. Si se superan, la API responde
+  `429` y pide esperar. Los logins correctos no cuentan.
+- **Cabeceras de seguridad** con `helmet`.
+- **Sesión de 24 horas** (antes 7 días). Se cambia con la variable `SESION_HORAS`.
+- **Tokens de Meta cifrados** con AES-256-GCM usando `TOKENS_KEY`.
+
+**Tokens que ya estaban guardados:** los que se conectaron antes de este cambio siguen
+funcionando (se leen en texto plano), pero conviene cifrarlos. Hay dos formas:
+
+1. **La más simple:** en el panel, **Marketing → Redes**, desconecta y vuelve a conectar
+   Facebook / Instagram. Se guardan ya cifrados.
+2. **Con el script:** en tu computadora pon en `backend-publico/.env` el **mismo**
+   `TOKENS_KEY` que tiene Render y ejecuta:
+   ```
+   npm run cifrar-tokens              # solo cuenta cuántos faltan
+   npm run cifrar-tokens -- --aplicar # los cifra
+   ```
+   Hazlo **después** de que Render tenga la versión nueva de la API; si no, la API
+   antigua no sabría leerlos.
+
+## 4.3 Pruebas automáticas
+
+Antes de subir cambios, en `backend-publico` ejecuta `npm test`. Las pruebas usan una base
+de datos y un Stripe falsos (no tocan Supabase ni cobran nada) y revisan login, límite de
+intentos, pagos del plan, pedidos por WhatsApp, límites de los planes y el cifrado.
+
+---
+
 ## 5. Comprobar que todo funciona
 
+- [ ] `npm test` en `backend-publico` dice `fail 0`.
 - [ ] La URL de la API muestra el mensaje de bienvenida.
 - [ ] El sitio público carga el directorio de tiendas (si sale vacío o con error,
       revisa `VITE_API_URL` y `CORS_ORIGINS`).
@@ -129,4 +166,27 @@ de Render la API se duerme sin visitas, y dormida no revisa. Para evitarlo:
   redirección válida en la app de Meta (Inicio de sesión con Facebook → Configuración).
   En la app de Meta usa también `https://TU-SITIO.vercel.app/privacidad`,
   `/terminos` y `/eliminacion-datos` como URLs de política, condiciones y eliminación de datos.
+- **Permisos de Meta:** la app pide solo `pages_show_list`, `pages_read_engagement`,
+  `pages_manage_posts`, `instagram_basic` e `instagram_content_publish`. Si usas
+  `META_CONFIG_ID` (Facebook Login for Business), quita `business_management` también de esa
+  configuración en el panel de Meta. Mientras Meta no apruebe la app (App Review), solo pueden
+  conectar sus redes las personas agregadas como **administradores o testers** de la app
+  (Roles de la app → Testers): agrega ahí las cuentas que usarás en la demo.
 - **Cada cambio que subas a GitHub** se vuelve a publicar solo en Render y Vercel.
+
+---
+
+## 6. Pasar a producción (con clientes que pagan)
+
+Los planes gratuitos sirven para la tesis, pero no para vender:
+
+| Parte | Hoy (gratis) | Problema | En producción |
+|---|---|---|---|
+| API | Render Free | Se duerme; la 1.ª visita tarda ~50 s | Render Starter (~US$ 7/mes) |
+| Base de datos | Supabase Free | Se pausa sin uso; 500 MB | Supabase Pro (~US$ 25/mes) |
+| Frontends | Vercel Hobby | No permite uso comercial | Cloudflare Pages (gratis, sí comercial) |
+| Pagos | Stripe (modo prueba) | No opera con empresas peruanas | Mercado Pago o Culqi |
+
+Además: usar en `DB_HOST`/`DB_PORT` el *connection pooler* de Supabase (puerto `6543`)
+para no agotar conexiones si hay varias copias de la API.
+Los precios son aproximados; revísalos en la web de cada servicio.

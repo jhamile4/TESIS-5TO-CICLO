@@ -5,9 +5,11 @@ const clienteModel = require('../models/clienteModel')
 const negocioModel = require('../models/negocioModel')
 const { enviarCodigoVerificacion, enviarCodigoRecuperacion } = require('../utils/email')
 const { geocodificar } = require('../utils/geocodificar')
+const crypto = require('crypto')
+const { SESION_HORAS } = require('../config/constants')
 
 const generarCodigo = () => ({
-  codigo: Math.floor(100000 + Math.random() * 900000).toString(),
+  codigo: crypto.randomInt(100000, 1000000).toString(), // aleatorio seguro, no adivinable
   expira: new Date(Date.now() + 15 * 60 * 1000),
 })
 
@@ -30,7 +32,7 @@ const login = async (email, password) => {
   const token = jwt.sign(
     { id: cliente.pk_id, email: cliente.email },
     process.env.JWT_SECRET,
-    { expiresIn: '7d' }
+    { expiresIn: `${SESION_HORAS}h` }
   )
 
   return {

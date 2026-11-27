@@ -15,7 +15,10 @@ pool.on('error', (err) => {
 })
 
 pool.connect()
-  .then(() => console.log('Conectado a PostgreSQL - Supabase'))
+  .then((cliente) => {
+    cliente.release() // devolver la conexión al pool; antes quedaba ocupada para siempre
+    console.log('Conectado a PostgreSQL - Supabase')
+  })
   .catch(err => console.error('Error conectando:', err.message))
 
 module.exports = pool

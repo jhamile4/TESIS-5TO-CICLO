@@ -30,7 +30,7 @@ const planes = [
     features: [
       'Todo lo del plan Gratis',
       'Productos ilimitados',
-      'IA ilimitada: textos e imágenes',
+      '300 creaciones con IA al mes: textos e imágenes',
       'Publica y programa en Facebook e Instagram',
       '8 fotos en la galería',
       'Sin comisión por venta',
