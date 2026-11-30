@@ -190,3 +190,65 @@ Los planes gratuitos sirven para la tesis, pero no para vender:
 Además: usar en `DB_HOST`/`DB_PORT` el *connection pooler* de Supabase (puerto `6543`)
 para no agotar conexiones si hay varias copias de la API.
 Los precios son aproximados; revísalos en la web de cada servicio.
+
+---
+
+## 7. API en servidor propio (AWS EC2)
+
+Reemplaza a Render: el servidor está encendido siempre, así que la API no se duerme
+y Supabase no se pausa (la API consulta la base cada minuto).
+
+**Servidor usado:** EC2 `t3.micro`, Ubuntu Server 24.04 LTS, disco de 20 GiB gp3,
+región **US East (Ohio) `us-east-2`**, IP fija (Elastic IP) y grupo de seguridad con
+SSH (22) solo desde tu IP, HTTP (80) y HTTPS (443) abiertos. El puerto 3001 de la API
+**no** se abre: Nginx recibe las visitas y se las pasa por dentro.
+
+### 7.1 Crear el servidor
+1. EC2 → **Lanzar instancia**: nombre `crecio-api`, Ubuntu 24.04, `t3.micro`,
+   par de claves nuevo (RSA, `.pem`), red con SSH desde *Mi IP* + HTTP + HTTPS, 20 GiB gp3.
+2. EC2 → **Direcciones IP elásticas** → Asignar → Asociar a `crecio-api`.
+3. Crea una alerta **Zero spend budget** en Billing → Budgets.
+
+### 7.2 Entrar al servidor desde Windows
+Guarda la llave en `C:\Users\<tu-usuario>\.ssh\` y, en PowerShell, deja que solo tú puedas leerla
+(si no, SSH la rechaza):
+```
+icacls "$env:USERPROFILE\.ssh\crecio_key.pem" /inheritance:r /grant:r "$($env:USERNAME):R"
+ssh -i "$env:USERPROFILE\.ssh\crecio_key.pem" ubuntu@TU-IP-ELASTICA
+```
+
+### 7.3 Instalar la API (dentro del servidor)
+```
+curl -fsSLO https://raw.githubusercontent.com/jhamile4/TESIS-5TO-CICLO/rama-prueba/crecio/backend-publico/deploy/instalar-servidor.sh
+bash instalar-servidor.sh
+```
+La primera vez se detiene para que completes el `.env` (`nano ~/crecio-repo/crecio/backend-publico/.env`,
+con `NODE_ENV=production` y `PORT=3001`). Vuelve a ejecutar `bash instalar-servidor.sh`.
+Prueba `http://TU-IP-ELASTICA`: debe responder `{"mensaje":"API CRECIO funcionando"}`.
+
+Qué instala: Node.js 22, Git, Nginx, PM2 (mantiene la API encendida y la reinicia si falla
+o si el servidor se reinicia) y 1 GB de memoria swap.
+
+### 7.4 Dominio y HTTPS
+1. En el DNS del dominio (Namecheap → Advanced DNS) crea un registro **A**:
+   host `api`, valor = tu IP elástica.
+2. Cuando `api.tudominio.com` ya responda, en el servidor:
+   `bash instalar-servidor.sh api.tudominio.com` (activa HTTPS gratis con Let's Encrypt y se renueva solo).
+3. Cambia `VITE_API_URL` de los frontends a `https://api.tudominio.com/api`, y en el `.env`
+   del servidor `CORS_ORIGINS` con las URL de los frontends.
+4. En la app de Meta, revisa las URL de redirección si cambió el dominio del panel.
+5. Cuando todo funcione, apaga el servicio de Render y el trabajo de cron-job.org
+   (en el servidor ya no hace falta: la API revisa cada minuto).
+
+### 7.5 Mantenimiento
+| Tarea | Comando (dentro del servidor) |
+|---|---|
+| Subir cambios nuevos de GitHub | `bash ~/crecio-repo/crecio/backend-publico/deploy/actualizar.sh` |
+| Ver registros | `pm2 logs crecio-api` |
+| Ver estado | `pm2 status` |
+| Reiniciar la API | `pm2 restart crecio-api` |
+| Revisar Nginx | `sudo nginx -t && sudo systemctl status nginx` |
+| Actualizar Ubuntu | `sudo apt update && sudo apt upgrade -y` |
+
+Si cambias de red (por ejemplo, datos del celular) y SSH no conecta, actualiza la regla SSH:
+EC2 → Grupos de seguridad → `launch-wizard-1` → Editar reglas de entrada → SSH → *Mi IP*.
