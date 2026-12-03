@@ -4,11 +4,24 @@ CRECIO tiene tres partes que se publican por separado:
 
 | Parte | Carpeta | Dónde se publica | Costo |
 |---|---|---|---|
-| API (backend) | `crecio/backend-publico` | **Render** (Web Service) | Gratis |
+| API (backend) | `crecio/backend-publico` | **AWS EC2** (servidor propio, sección 7) | Capa gratuita |
 | Sitio público (tiendas) | `crecio/frontend-publico` | **Vercel** | Gratis |
 | Panel del negocio | `crecio/frontend-panel` | **Vercel** | Gratis |
 | Base de datos y archivos | — | **Supabase** (ya está en línea) | Gratis |
+| Dominio | — | **Namecheap** | ~US$ 12/año |
 
+**Cómo está publicado hoy (producción):**
+
+| Dirección | Qué es | Dónde está |
+|---|---|---|
+| `https://crecioperu.com` | Sitio público | Vercel |
+| `https://panel.crecioperu.com` | Panel del negocio | Vercel |
+| `https://api.crecioperu.com` | API | AWS EC2 (Nginx + PM2) |
+
+> Las secciones 1 a 4 explican la primera versión, con la API en **Render**. Render ya
+> está **suspendido**: la API corre ahora en AWS EC2 (sección 7). Se dejan esos pasos
+> como alternativa gratuita.
+>
 > El orden importa: primero la API (para tener su URL), luego los dos frontends,
 > y al final se vuelve a la API para autorizar los dominios de los frontends.
 
@@ -162,9 +175,10 @@ intentos, pagos del plan, pedidos por WhatsApp, límites de los planes y el cifr
 - **Pagos:** Stripe no acepta cuentas de empresas peruanas en producción. Para la tesis se
   usa en **modo de prueba**; en un lanzamiento real la pasarela se reemplazaría por
   Culqi, Izipay o Mercado Pago.
-- **Facebook / Instagram:** agrega `https://TU-PANEL.vercel.app/marketing` como URI de
+- **Facebook / Instagram:** agrega `https://panel.crecioperu.com/marketing` como URI de
   redirección válida en la app de Meta (Inicio de sesión con Facebook → Configuración).
-  En la app de Meta usa también `https://TU-SITIO.vercel.app/privacidad`,
+  Debe ser exactamente igual a la dirección del panel; si cambias de dominio, cámbiala también.
+  En la app de Meta usa también `https://crecioperu.com/privacidad`,
   `/terminos` y `/eliminacion-datos` como URLs de política, condiciones y eliminación de datos.
 - **Permisos de Meta:** la app pide solo `pages_show_list`, `pages_read_engagement`,
   `pages_manage_posts`, `instagram_basic` e `instagram_content_publish`. Si usas
@@ -172,7 +186,8 @@ intentos, pagos del plan, pedidos por WhatsApp, límites de los planes y el cifr
   configuración en el panel de Meta. Mientras Meta no apruebe la app (App Review), solo pueden
   conectar sus redes las personas agregadas como **administradores o testers** de la app
   (Roles de la app → Testers): agrega ahí las cuentas que usarás en la demo.
-- **Cada cambio que subas a GitHub** se vuelve a publicar solo en Render y Vercel.
+- **Cada cambio que subas a GitHub** se vuelve a publicar solo en Vercel. En el servidor
+  de AWS se actualiza con `actualizar.sh` (sección 7.5).
 
 ---
 
@@ -182,7 +197,7 @@ Los planes gratuitos sirven para la tesis, pero no para vender:
 
 | Parte | Hoy (gratis) | Problema | En producción |
 |---|---|---|---|
-| API | Render Free | Se duerme; la 1.ª visita tarda ~50 s | Render Starter (~US$ 7/mes) |
+| API | AWS EC2 `t3.micro` (capa gratuita) | La capa gratuita es temporal; 1 GB de RAM | EC2 de pago (~US$ 8–10/mes) o más grande si crece |
 | Base de datos | Supabase Free | Se pausa sin uso; 500 MB | Supabase Pro (~US$ 25/mes) |
 | Frontends | Vercel Hobby | No permite uso comercial | Cloudflare Pages (gratis, sí comercial) |
 | Pagos | Stripe (modo prueba) | No opera con empresas peruanas | Mercado Pago o Culqi |
@@ -230,15 +245,34 @@ Qué instala: Node.js 22, Git, Nginx, PM2 (mantiene la API encendida y la reinic
 o si el servidor se reinicia) y 1 GB de memoria swap.
 
 ### 7.4 Dominio y HTTPS
-1. En el DNS del dominio (Namecheap → Advanced DNS) crea un registro **A**:
-   host `api`, valor = tu IP elástica.
-2. Cuando `api.tudominio.com` ya responda, en el servidor:
-   `bash instalar-servidor.sh api.tudominio.com` (activa HTTPS gratis con Let's Encrypt y se renueva solo).
-3. Cambia `VITE_API_URL` de los frontends a `https://api.tudominio.com/api`, y en el `.env`
-   del servidor `CORS_ORIGINS` con las URL de los frontends.
-4. En la app de Meta, revisa las URL de redirección si cambió el dominio del panel.
-5. Cuando todo funcione, apaga el servicio de Render y el trabajo de cron-job.org
-   (en el servidor ya no hace falta: la API revisa cada minuto).
+Dominio usado: **`crecioperu.com`**, comprado en Namecheap. En Namecheap → Domain List →
+Manage → **Advanced DNS** quedan estos registros:
+
+| Tipo | Host | Valor | Para qué |
+|---|---|---|---|
+| A | `@` | `76.76.21.21` | Sitio público en Vercel |
+| CNAME | `panel` | `cname.vercel-dns.com.` | Panel en Vercel |
+| A | `api` | `3.132.194.93` (IP elástica de EC2) | API en AWS |
+
+> Vercel sugiere hoy otra IP (`216.198.79.1`), pero algunas redes, como la de Tecsup,
+> la bloquean. Por eso se usa la IP clásica de Vercel, `76.76.21.21`, que funciona en todas las redes.
+
+1. **Vercel → cada proyecto → Settings → Domains:** agrega `crecioperu.com` al sitio
+   público, y `panel.crecioperu.com` al panel. Vercel activa el HTTPS solo.
+2. **HTTPS de la API:** cuando `api.crecioperu.com` ya responda, en el servidor ejecuta
+   `bash instalar-servidor.sh api.crecioperu.com`. Activa HTTPS gratis con Let's Encrypt,
+   que se renueva solo.
+3. **Variables de Vercel:** `VITE_API_URL` = `https://api.crecioperu.com/api`,
+   `VITE_PANEL_URL` = `https://panel.crecioperu.com` y `VITE_PUBLIC_URL` = `https://crecioperu.com`.
+   Créalas como variables normales, no de tipo *Secret*: Vercel no deja usar
+   *Secret* en variables `VITE_`. Después haz **Redeploy**.
+4. **`.env` del servidor:**
+   `CORS_ORIGINS=https://crecioperu.com,https://panel.crecioperu.com,https://crecio.vercel.app,https://crecio-panel.vercel.app`
+   y `PANEL_URL=https://panel.crecioperu.com`. Luego ejecuta `pm2 restart crecio-api --update-env`.
+5. **Meta:** cambia la URI de redirección a `https://panel.crecioperu.com/marketing`
+   (ver Notas).
+6. **Render:** ya está **suspendido**, y el trabajo de cron-job.org ya no hace falta,
+   porque en el servidor la API revisa las publicaciones programadas cada minuto.
 
 ### 7.5 Mantenimiento
 | Tarea | Comando (dentro del servidor) |
